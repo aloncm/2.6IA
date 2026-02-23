@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2.6 -Creación y manejo de archivos de acceso secuencial y directo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0c1222;
+            --bg-secondary: #151d2e;
+            --bg-card: #1a2538;
+            --accent-sequential: #e89b2d;
+            --accent-direct: #2dd4a8;
+            --accent-index: #a78bfa;
+            --text-primary: #f1f5f9;
+            --text-secondary: #a0aec0;
+            --text-muted: #64748b;
+            --border: #2a3a52;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
+
+        .code-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Background */
+        .bg-gradient {
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 80% 50% at 50% -20%, rgba(232, 155, 45, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse 60% 40% at 80% 100%, rgba(45, 212, 168, 0.06) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .grid-pattern {
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+            background-size: 80px 80px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Container */
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Sections */
+        .section {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 4rem 0;
+            opacity: 0;
+            transform: translateY(40px);
+            transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .section.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Header Section */
+        .header-section {
+            min-height: 100vh;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .header-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 50px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 2rem;
+        }
+
+        .main-title {
+            font-size: clamp(2.5rem, 8vw, 4.5rem);
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
+            margin-bottom: 1.5rem;
+        }
+
+        .title-highlight {
+            background: linear-gradient(135deg, var(--accent-sequential), var(--accent-direct));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .main-subtitle {
+            font-size: clamp(1.1rem, 2.5vw, 1.35rem);
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin-bottom: 2.5rem;
+        }
+
+        .scroll-indicator {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin-top: 3rem;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(8px);
+            }
+        }
+
+        /* Section Headers */
+        .section-number {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .section-number.sequential {
+            background: rgba(232, 155, 45, 0.15);
+            color: var(--accent-sequential);
+        }
+
+        .section-number.direct {
+            background: rgba(45, 212, 168, 0.15);
+            color: var(--accent-direct);
+        }
+
+        .section-number.indexed {
+            background: rgba(167, 139, 250, 0.15);
+            color: var(--accent-index);
+        }
+
+        .section-title {
+            font-size: clamp(1.75rem, 4vw, 2.5rem);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 1rem;
+        }
+
+        .section-intro {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            margin-bottom: 2rem;
+            max-width: 700px;
+        }
+
+        /* Cards */
+        .content-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .content-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+        }
+
+        .content-card.sequential::before {
+            background: linear-gradient(90deg, var(--accent-sequential), transparent);
+        }
+
+        .content-card.direct::before {
+            background: linear-gradient(90deg, var(--accent-direct), transparent);
+        }
+
+        .content-card.indexed::before {
+            background: linear-gradient(90deg, var(--accent-index), transparent);
+        }
+
+        /* Key Points */
+        .key-points {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .key-point {
+            display: flex;
+            gap: 1rem;
+            align-items: flex-start;
+        }
+
+        .key-point-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .key-point.sequential .key-point-icon {
+            background: rgba(232, 155, 45, 0.15);
+            color: var(--accent-sequential);
+        }
+
+        .key-point.direct .key-point-icon {
+            background: rgba(45, 212, 168, 0.15);
+            color: var(--accent-direct);
+        }
+
+        .key-point.indexed .key-point-icon {
+            background: rgba(167, 139, 250, 0.15);
+            color: var(--accent-index);
+        }
+
+        .key-point-content h4 {
+            font-weight: 600;
+            font-size: 1.1rem;
+            margin-bottom: 0.35rem;
+        }
+
+        .key-point-content p {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+
+        /* Analogy Box */
+        .analogy-box {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01));
+            border: 1px dashed var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .analogy-label {
+            display: inline-block;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .analogy-text {
+            font-size: 1rem;
+            color: var(--text-primary);
+            font-style: italic;
+        }
+
+        /* Visual Demo */
+        .demo-container {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 2rem;
+            margin: 1.5rem 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .demo-label {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            background: var(--bg-card);
+            padding: 0.25rem 0.75rem;
+            border-radius: 50px;
+        }
+
+        /* Tape Animation */
+        .tape-demo {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            align-items: center;
+        }
+
+        .tape-visual {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .tape-block {
+            width: 50px;
+            height: 50px;
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            transition: all 0.3s ease;
+        }
+
+        .tape-block.active {
+            background: rgba(232, 155, 45, 0.2);
+            border-color: var(--accent-sequential);
+            color: var(--accent-sequential);
+            transform: scale(1.1);
+            box-shadow: 0 0 20px rgba(232, 155, 45, 0.3);
+        }
+
+        .tape-block.passed {
+            background: rgba(232, 155, 45, 0.08);
+            border-color: rgba(232, 155, 45, 0.3);
+            color: rgba(232, 155, 45, 0.5);
+        }
+
+        .tape-controls {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .tape-btn {
+            padding: 0.75rem 1.5rem;
+            background: rgba(232, 155, 45, 0.1);
+            border: 1px solid var(--accent-sequential);
+            border-radius: 10px;
+            color: var(--accent-sequential);
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .tape-btn:hover {
+            background: rgba(232, 155, 45, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .tape-status {
+            text-align: center;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            min-height: 1.5rem;
+        }
+
+        /* Direct Access Demo */
+        .direct-demo {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .direct-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 0.5rem;
+        }
+
+        .direct-block {
+            width: 55px;
+            height: 55px;
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .direct-block:hover {
+            border-color: var(--accent-direct);
+            background: rgba(45, 212, 168, 0.1);
+        }
+
+        .direct-block.active {
+            background: rgba(45, 212, 168, 0.2);
+            border-color: var(--accent-direct);
+            color: var(--accent-direct);
+            transform: scale(1.1);
+            box-shadow: 0 0 25px rgba(45, 212, 168, 0.4);
+        }
+
+        .direct-status {
+            text-align: center;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            min-height: 1.5rem;
+        }
+
+        /* Comparison Table */
+        .comparison-wrapper {
+            overflow-x: auto;
+            margin: 1.5rem 0;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            padding: 1rem 1.25rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .comparison-table th {
+            background: var(--bg-card);
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .comparison-table td {
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+        }
+
+        .comparison-table .seq-color {
+            color: var(--accent-sequential);
+            font-weight: 500;
+        }
+
+        .comparison-table .dir-color {
+            color: var(--accent-direct);
+            font-weight: 500;
+        }
+
+        /* Index Demo */
+        .index-demo {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .index-row {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            background: var(--bg-card);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .index-row.highlight {
+            background: rgba(167, 139, 250, 0.1);
+            border: 1px solid var(--accent-index);
+        }
+
+        .index-key {
+            width: 50px;
+            height: 40px;
+            background: rgba(167, 139, 250, 0.15);
+            border: 1px solid var(--accent-index);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            color: var(--accent-index);
+        }
+
+        .index-arrow {
+            flex: 1;
+            height: 2px;
+            background: var(--border);
+            position: relative;
+        }
+
+        .index-arrow::after {
+            content: '→';
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--accent-index);
+            font-size: 1rem;
+        }
+
+        .index-value {
+            width: 80px;
+            height: 40px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        /* AI Cards */
+        .ai-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .ai-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.75rem;
+            transition: transform 0.3s ease;
+        }
+
+        .ai-card:hover {
+            transform: translateY(-4px);
+        }
+
+        .ai-card.training {
+            border-top: 3px solid var(--accent-sequential);
+        }
+
+        .ai-card.inference {
+            border-top: 3px solid var(--accent-direct);
+        }
+
+        .ai-card-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .ai-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ai-card.training .ai-icon {
+            background: rgba(232, 155, 45, 0.15);
+            color: var(--accent-sequential);
+        }
+
+        .ai-card.inference .ai-icon {
+            background: rgba(45, 212, 168, 0.15);
+            color: var(--accent-direct);
+        }
+
+        .ai-title {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .ai-subtitle {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .ai-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .ai-list li {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .ai-list li::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+
+        .ai-card.training .ai-list li::before {
+            background: var(--accent-sequential);
+        }
+
+        .ai-card.inference .ai-list li::before {
+            background: var(--accent-direct);
+        }
+
+        /* Summary Cards */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 2rem 0;
+        }
+
+        .summary-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .summary-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--text-muted);
+        }
+
+        .summary-card.sequential {
+            border-top: 3px solid var(--accent-sequential);
+        }
+
+        .summary-card.direct {
+            border-top: 3px solid var(--accent-direct);
+        }
+
+        .summary-card.indexed {
+            border-top: 3px solid var(--accent-index);
+        }
+
+        .summary-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+        }
+
+        .summary-card.sequential .summary-icon {
+            background: rgba(232, 155, 45, 0.15);
+            color: var(--accent-sequential);
+        }
+
+        .summary-card.direct .summary-icon {
+            background: rgba(45, 212, 168, 0.15);
+            color: var(--accent-direct);
+        }
+
+        .summary-card.indexed .summary-icon {
+            background: rgba(167, 139, 250, 0.15);
+            color: var(--accent-index);
+        }
+
+        .summary-title {
+            font-weight: 600;
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .summary-card.sequential .summary-title {
+            color: var(--accent-sequential);
+        }
+
+        .summary-card.direct .summary-title {
+            color: var(--accent-direct);
+        }
+
+        .summary-card.indexed .summary-title {
+            color: var(--accent-index);
+        }
+
+        .summary-text {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        /* Final Box */
+        .final-box {
+            background: linear-gradient(135deg, var(--bg-card), var(--bg-secondary));
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 2.5rem;
+            text-align: center;
+            margin-top: 2rem;
+        }
+
+        .final-rule {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+
+        .final-text {
+            color: var(--text-secondary);
+            font-size: 1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 3rem 0;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border);
+            margin-top: 4rem;
+        }
+
+        /* Progress Bar */
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-sequential), var(--accent-direct));
+            width: 0%;
+            z-index: 1000;
+            transition: width 0.1s linear;
+        }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .container {
+                padding: 0 1rem;
+            }
+
+            .section {
+                padding: 3rem 0;
+            }
+
+            .content-card {
+                padding: 1.5rem;
+            }
+
+            .demo-container {
+                padding: 1.25rem;
+            }
+
+            .tape-block,
+            .direct-block {
+                width: 42px;
+                height: 42px;
+                font-size: 0.8rem;
+            }
+
+            .direct-grid {
+                grid-template-columns: repeat(5, 1fr);
+            }
+        }
+
+        /* Reduced Motion */
+        @media (prefers-reduced-motion: reduce) {
+            .section {
+                transition: opacity 0.3s ease;
+                transform: none;
+            }
+
+            .scroll-indicator {
+                animation: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="bg-gradient"></div>
+    <div class="grid-pattern"></div>
+    <div class="progress-bar" id="progressBar"></div>
+
+    <div class="container">
+        <!-- Header Section -->
+        <section class="section header-section visible">
+            <div class="header-badge">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+                    <polyline points="14 2 14 8 20 8" />
+                </svg>
+                2.6
+            </div>
+            <h1 class="main-title">
+                Creación y manejo <span class="title-highlight">de archivos de acceso secuencial y directo</span>
+            </h1>
+            <p class="main-subtitle">
+                Entiende como tu computadora organiza y recupera informacion.
+                Una guia visual sobre acceso secuencial y directo.
+            </p>
+            <div class="scroll-indicator">
+                <span>Desplaza hacia abajo para comenzar</span>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 5v14M5 12l7 7 7-7" />
+                </svg>
+            </div>
+        </section>
+
+        <!-- Section 1: What is Access -->
+        <section class="section" data-section="1">
+            <div class="section-number" style="background: rgba(255,255,255,0.05); color: var(--text-muted);">01</div>
+            <h2 class="section-title">Que significa "acceder" a un archivo</h2>
+            <p class="section-intro">
+                Imagina que tu archivo es un libro gigante. Acceder significa encontrar y leer la pagina que necesitas.
+                La forma en que llegas a esa pagina define el tipo de acceso.
+            </p>
+
+            <div class="content-card">
+                <div class="key-points">
+                    <div class="key-point">
+                        <div class="key-point-icon"
+                            style="background: rgba(255,255,255,0.05); color: var(--text-primary);">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <circle cx="12" cy="12" r="3" />
+                                <path d="M12 2v4m0 12v4M2 12h4m12 0h4" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>El puntero es tu marcador</h4>
+                            <p>Cuando lees un archivo, el sistema usa un "puntero" que marca tu posicion actual. Es como
+                                tener un dedo senalando donde vas.</p>
+                        </div>
+                    </div>
+                    <div class="key-point">
+                        <div class="key-point-icon"
+                            style="background: rgba(255,255,255,0.05); color: var(--text-primary);">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <rect x="3" y="3" width="18" height="18" rx="2" />
+                                <path d="M3 9h18M9 21V9" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>Los datos estan en bloques</h4>
+                            <p>Los archivos se dividen en pedazos llamados "bloques" o "registros". Cada uno es como una
+                                pagina del libro.</p>
+                        </div>
+                    </div>
+                    <div class="key-point">
+                        <div class="key-point-icon"
+                            style="background: rgba(255,255,255,0.05); color: var(--text-primary);">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>El metodo importa mucho</h4>
+                            <p>Elegir bien puede significar la diferencia entre esperar segundos o minutos. Es como
+                                elegir entre leer todo el libro o ir directo al indice.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="analogy-box">
+                <span class="analogy-label">Piensa en esto</span>
+                <p class="analogy-text">
+                    Tienes una enciclopedia de 20 volumenes. Puedes leerla pagina por pagina,
+                    o usar el indice para ir directo a lo que buscas. Ambos metodos tienen su momento perfecto.
+                </p>
+            </div>
+        </section>
+
+        <!-- Section 2: Sequential Access -->
+        <section class="section" data-section="2">
+            <div class="section-number sequential">02</div>
+            <h2 class="section-title">Acceso Secuencial: Paso a paso</h2>
+            <p class="section-intro">
+                Es el metodo mas simple: los datos se leen en orden, uno despues de otro.
+                Como una cinta de casete, no puedes saltar al final sin pasar por todo lo demas.
+            </p>
+
+            <div class="content-card sequential">
+                <div class="key-points">
+                    <div class="key-point sequential">
+                        <div class="key-point-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M5 12h14M12 5l7 7-7 7" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>Orden estricto: del primero al ultimo</h4>
+                            <p>El puntero avanza linea por linea. Para leer el registro 100, primero debes pasar por los
+                                99 anteriores.</p>
+                        </div>
+                    </div>
+                    <div class="key-point sequential">
+                        <div class="key-point-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <circle cx="12" cy="12" r="10" />
+                                <path d="M12 6v6l4 2" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>El tiempo depende de la distancia</h4>
+                            <p>Leer el primer bloque es instantaneo. Leer el ultimo toma tiempo proporcional al tamano
+                                del archivo.</p>
+                        </div>
+                    </div>
+                    <div class="key-point sequential">
+                        <div class="key-point-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>Excelente para procesar TODO</h4>
+                            <p>Cuando necesitas leer el archivo completo, este metodo es muy eficiente. No pierde tiempo
+                                buscando posiciones.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="analogy-box">
+                <span class="analogy-label">Analogia clasica</span>
+                <p class="analogy-text">
+                    Una cinta de casete: para escuchar la cancion 8, debes esperar a que pasen las 7 anteriores.
+                    No hay forma de "saltar". Pero si quieres escuchar todo el album, funciona perfectamente.
+                </p>
+            </div>
+
+            <div class="demo-container">
+                <span class="demo-label">Demo interactiva</span>
+                <div class="tape-demo">
+                    <p
+                        style="text-align: center; color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">
+                        Observa como el acceso secuencial debe pasar por cada bloque
+                    </p>
+                    <div class="tape-visual" id="tapeVisual">
+                        <div class="tape-block">1</div>
+                        <div class="tape-block">2</div>
+                        <div class="tape-block">3</div>
+                        <div class="tape-block">4</div>
+                        <div class="tape-block">5</div>
+                        <div class="tape-block">6</div>
+                        <div class="tape-block">7</div>
+                        <div class="tape-block">8</div>
+                    </div>
+                    <div class="tape-status" id="tapeStatus">Haz clic para ver la simulacion</div>
+                    <div class="tape-controls">
+                        <button class="tape-btn" onclick="simulateSequential(8)">Ir al bloque 8</button>
+                        <button class="tape-btn" onclick="resetTape()">Reiniciar</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="content-card" style="background: rgba(232, 155, 45, 0.05);">
+                <h4 style="color: var(--accent-sequential); margin-bottom: 0.5rem;">Usos tipicos</h4>
+                <p style="color: var(--text-secondary); font-size: 0.95rem;">
+                    Backups de datos, procesamiento de logs, streaming de video,
+                    entrenamiento de modelos de IA con millones de ejemplos.
+                </p>
+            </div>
+        </section>
+
+        <!-- Section 3: Direct Access -->
+        <section class="section" data-section="3">
+            <div class="section-number direct">03</div>
+            <h2 class="section-title">Acceso Directo: Al grano</h2>
+            <p class="section-intro">
+                Tambien llamado "aleatorio" o "random". Puedes saltar a cualquier bloque instantaneamente
+                usando su direccion. Como escribir un numero de pagina en un libro digital.
+            </p>
+
+            <div class="content-card direct">
+                <div class="key-points">
+                    <div class="key-point direct">
+                        <div class="key-point-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <polygon points="3 11 22 2 13 21 11 13 3 11" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>Salto instantaneo a cualquier posicion</h4>
+                            <p>El puntero puede moverse directamente a cualquier bloque usando su direccion numerica. No
+                                importa si es el 1 o el millon.</p>
+                        </div>
+                    </div>
+                    <div class="key-point direct">
+                        <div class="key-point-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <circle cx="12" cy="12" r="10" />
+                                <circle cx="12" cy="12" r="3" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>Tiempo constante: siempre igual</h4>
+                            <p>Acceder al bloque 10 toma el mismo tiempo que acceder al bloque 10,000. En terminos
+                                tecnicos: O(1) - velocidad constante.</p>
+                        </div>
+                    </div>
+                    <div class="key-point direct">
+                        <div class="key-point-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path
+                                    d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>Perfecto para busquedas</h4>
+                            <p>Ideal cuando necesitas encontrar datos especificos sin leer todo el archivo. Es el
+                                corazon de las bases de datos modernas.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="analogy-box">
+                <span class="analogy-label">Analogia moderna</span>
+                <p class="analogy-text">
+                    Un GPS: escribes la direccion y llegas directamente. No necesitas pasar por todas las casas de la
+                    ciudad antes de llegar a tu destino.
+                </p>
+            </div>
+
+            <div class="demo-container">
+                <span class="demo-label">Demo interactiva</span>
+                <div class="direct-demo">
+                    <p
+                        style="text-align: center; color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.5rem;">
+                        Haz clic en cualquier bloque para ver el acceso directo en accion
+                    </p>
+                    <div class="direct-grid" id="directGrid">
+                        <div class="direct-block" onclick="simulateDirect(1)">1</div>
+                        <div class="direct-block" onclick="simulateDirect(2)">2</div>
+                        <div class="direct-block" onclick="simulateDirect(3)">3</div>
+                        <div class="direct-block" onclick="simulateDirect(4)">4</div>
+                        <div class="direct-block" onclick="simulateDirect(5)">5</div>
+                        <div class="direct-block" onclick="simulateDirect(6)">6</div>
+                        <div class="direct-block" onclick="simulateDirect(7)">7</div>
+                        <div class="direct-block" onclick="simulateDirect(8)">8</div>
+                        <div class="direct-block" onclick="simulateDirect(9)">9</div>
+                        <div class="direct-block" onclick="simulateDirect(10)">10</div>
+                    </div>
+                    <div class="direct-status" id="directStatus">Selecciona cualquier bloque</div>
+                </div>
+            </div>
+
+            <div class="content-card" style="background: rgba(45, 212, 168, 0.05);">
+                <h4 style="color: var(--accent-direct); margin-bottom: 0.5rem;">Usos tipicos</h4>
+                <p style="color: var(--text-secondary); font-size: 0.95rem;">
+                    Bases de datos, sistemas operativos, aplicaciones web,
+                    motores de busqueda, sistemas de archivos modernos.
+                </p>
+            </div>
+        </section>
+
+        <!-- Section 4: Comparison -->
+        <section class="section" data-section="4">
+            <div class="section-number" style="background: rgba(255,255,255,0.05); color: var(--text-muted);">04</div>
+            <h2 class="section-title">Comparacion lado a lado</h2>
+            <p class="section-intro">
+                Cada metodo brilla en situaciones diferentes. Esta tabla te ayudara a decidir cual usar.
+            </p>
+
+            <div class="comparison-wrapper">
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>Aspecto</th>
+                            <th class="seq-color">Secuencial</th>
+                            <th class="dir-color">Directo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Velocidad</strong></td>
+                            <td class="seq-color">Variable (mas lento para datos al final)</td>
+                            <td class="dir-color">Constante (siempre igual)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Complejidad</strong></td>
+                            <td class="seq-color">Simple, facil de implementar</td>
+                            <td class="dir-color">Requiere direccionamiento</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Hardware tipico</strong></td>
+                            <td class="seq-color">Cintas magneticas</td>
+                            <td class="dir-color">HDD, SSD, RAM</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Ideal para</strong></td>
+                            <td class="seq-color">Procesar archivos completos</td>
+                            <td class="dir-color">Buscar datos especificos</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Modificar datos</strong></td>
+                            <td class="seq-color">Dificil (reescribir todo)</td>
+                            <td class="dir-color">Facil (solo el bloque)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="ai-grid" style="margin-top: 2rem;">
+                <div class="ai-card training" style="border-radius: 16px;">
+                    <div class="ai-card-header">
+                        <div class="ai-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <rect x="2" y="6" width="20" height="12" rx="2" />
+                                <circle cx="8" cy="12" r="3" />
+                                <circle cx="16" cy="12" r="3" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="ai-title">Cinta Magnetica</div>
+                            <div class="ai-subtitle">Hardware secuencial</div>
+                        </div>
+                    </div>
+                    <p style="font-size: 0.9rem; color: var(--text-secondary); margin: 0;">
+                        Usada en data centers para backups masivos. Almacena petabytes de forma economica, pero solo
+                        permite lectura secuencial.
+                    </p>
+                </div>
+
+                <div class="ai-card inference" style="border-radius: 16px;">
+                    <div class="ai-card-header">
+                        <div class="ai-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <circle cx="12" cy="12" r="10" />
+                                <circle cx="12" cy="12" r="3" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="ai-title">SSD / Disco Duro</div>
+                            <div class="ai-subtitle">Hardware directo</div>
+                        </div>
+                    </div>
+                    <p style="font-size: 0.9rem; color: var(--text-secondary); margin: 0;">
+                        Tu computadora usa estos. Pueden saltar a cualquier dato en microsegundos. Son el estandar
+                        moderno de almacenamiento.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 5: Indexed Method -->
+        <section class="section" data-section="5">
+            <div class="section-number indexed">05</div>
+            <h2 class="section-title">Metodo Indexado: Lo mejor de ambos mundos</h2>
+            <p class="section-intro">
+                Y si pudieras tener lo bueno de ambos metodos? El metodo indexado crea un "mapa"
+                que te dice exactamente donde encontrar cada dato.
+            </p>
+
+            <div class="content-card indexed">
+                <div class="key-points">
+                    <div class="key-point indexed">
+                        <div class="key-point-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+                                <polyline points="14 2 14 8 20 8" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>Un indice como el de un libro</h4>
+                            <p>Se crea una tabla aparte que lista cada registro con su posicion exacta. Consultas el
+                                indice primero, luego vas derecho al dato.</p>
+                        </div>
+                    </div>
+                    <div class="key-point indexed">
+                        <div class="key-point-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M5 12h14M12 5l7 7-7 7" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>Busqueda en dos pasos</h4>
+                            <p>Paso 1: Buscas en el indice (rapido). Paso 2: Saltas directamente al dato. Resultado:
+                                encuentras lo que buscas muy rapido.</p>
+                        </div>
+                    </div>
+                    <div class="key-point indexed">
+                        <div class="key-point-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                                <path d="M2 17l10 5 10-5" />
+                                <path d="M2 12l10 5 10-5" />
+                            </svg>
+                        </div>
+                        <div class="key-point-content">
+                            <h4>Mantiene el orden y la velocidad</h4>
+                            <p>Los datos siguen ordenados secuencialmente, pero el indice permite acceso rapido. Es como
+                                un libro con indice detallado.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="demo-container">
+                <span class="demo-label">Como funciona un indice</span>
+                <div class="index-demo" id="indexDemo">
+                    <div class="index-row">
+                        <div class="index-key">A</div>
+                        <div class="index-arrow"></div>
+                        <div class="index-value code-font">Pos: 0x1F</div>
+                    </div>
+                    <div class="index-row">
+                        <div class="index-key">B</div>
+                        <div class="index-arrow"></div>
+                        <div class="index-value code-font">Pos: 0x3A</div>
+                    </div>
+                    <div class="index-row">
+                        <div class="index-key">C</div>
+                        <div class="index-arrow"></div>
+                        <div class="index-value code-font">Pos: 0x7C</div>
+                    </div>
+                    <div class="index-row">
+                        <div class="index-key">D</div>
+                        <div class="index-arrow"></div>
+                        <div class="index-value code-font">Pos: 0xB2</div>
+                    </div>
+                </div>
+                <p style="text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-top: 1rem;">
+                    El indice guarda la "direccion" de cada dato. Buscas la letra, obtienes la posicion, vas directo.
+                </p>
+            </div>
+
+            <div class="content-card" style="background: rgba(167, 139, 250, 0.05);">
+                <h4 style="color: var(--accent-index); margin-bottom: 0.5rem;">Donde se usa</h4>
+                <p style="color: var(--text-secondary); font-size: 0.95rem;">
+                    Sistemas de archivos (NTFS, ext4), bases de datos (SQL con indices),
+                    motores de busqueda, almacenamiento en la nube.
+                </p>
+            </div>
+        </section>
+
+        <!-- Section 6: AI Applications -->
+        <section class="section" data-section="6">
+            <div class="section-number" style="background: rgba(255,255,255,0.05); color: var(--text-muted);">06</div>
+            <h2 class="section-title">Aplicacion real: Inteligencia Artificial</h2>
+            <p class="section-intro">
+                La IA moderna usa ambos metodos segun la tarea. Entender cuando usar cada uno
+                es crucial para construir sistemas eficientes.
+            </p>
+
+            <div class="ai-grid">
+                <div class="ai-card training">
+                    <div class="ai-card-header">
+                        <div class="ai-icon">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                                <path d="M2 17l10 5 10-5" />
+                                <path d="M2 12l10 5 10-5" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="ai-title">Entrenamiento de IA</div>
+                            <div class="ai-subtitle">Usa acceso SECUENCIAL</div>
+                        </div>
+                    </div>
+                    <ul class="ai-list">
+                        <li>Lee millones de ejemplos en orden</li>
+                        <li>Formatos: TFRecord, WebDataset</li>
+                        <li>Alimenta la GPU sin pausas</li>
+                        <li>Maximiza velocidad de lectura</li>
+                    </ul>
+                    <p
+                        style="font-size: 0.85rem; color: var(--text-muted); margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+                        Por que secuencial: Durante el entrenamiento, el modelo necesita ver TODOS los datos multiples
+                        veces. No hay forma de saltar.
+                    </p>
+                </div>
+
+                <div class="ai-card inference">
+                    <div class="ai-card-header">
+                        <div class="ai-icon">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <circle cx="11" cy="11" r="8" />
+                                <path d="M21 21l-4.35-4.35" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="ai-title">Busqueda / Inferencia</div>
+                            <div class="ai-subtitle">Usa acceso DIRECTO</div>
+                        </div>
+                    </div>
+                    <ul class="ai-list">
+                        <li>Respuestas en milisegundos</li>
+                        <li>Bases de datos vectoriales</li>
+                        <li>Busqueda por similitud</li>
+                        <li>Accede solo a datos relevantes</li>
+                    </ul>
+                    <p
+                        style="font-size: 0.85rem; color: var(--text-muted); margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+                        Por que directo: Cuando un usuario hace una pregunta, no puedes leer toda la base de datos.
+                        Necesitas la respuesta ya.
+                    </p>
+                </div>
+            </div>
+
+            <div class="analogy-box">
+                <span class="analogy-label">Ejemplo practico</span>
+                <p class="analogy-text">
+                    ChatGPT: El entrenamiento tardo semanas leyendo secuencialmente terabytes de texto.
+                    Pero cuando le haces una pregunta, encuentra la respuesta en milisegundos usando acceso directo e
+                    indices.
+                </p>
+            </div>
+        </section>
+
+        <!-- Section 7: Summary -->
+        <section class="section" data-section="7">
+            <div class="section-number" style="background: rgba(255,255,255,0.05); color: var(--text-muted);">07</div>
+            <h2 class="section-title">Resumen: Cuando usar cada uno</h2>
+            <p class="section-intro">
+                La eleccion depende de tu patron de uso. Esta guia rapida te ayudara a decidir.
+            </p>
+
+            <div class="summary-grid">
+                <div class="summary-card sequential">
+                    <div class="summary-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M5 12h14M12 5l7 7-7 7" />
+                        </svg>
+                    </div>
+                    <h4 class="summary-title">Secuencial</h4>
+                    <p class="summary-text">
+                        Cuando necesitas procesar todos los datos: backups, logs, streaming, entrenamiento de IA.
+                    </p>
+                </div>
+
+                <div class="summary-card direct">
+                    <div class="summary-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <polygon points="3 11 22 2 13 21 11 13 3 11" />
+                        </svg>
+                    </div>
+                    <h4 class="summary-title">Directo</h4>
+                    <p class="summary-text">
+                        Cuando necesitas respuestas rapidas: bases de datos, APIs, busquedas, inferencia de IA.
+                    </p>
+                </div>
+
+                <div class="summary-card indexed">
+                    <div class="summary-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+                            <polyline points="14 2 14 8 20 8" />
+                        </svg>
+                    </div>
+                    <h4 class="summary-title">Indexado</h4>
+                    <p class="summary-text">
+                        Cuando necesitas ambos: sistemas de archivos, bases de datos modernas, almacenamiento cloud.
+                    </p>
+                </div>
+            </div>
+
+            <div class="final-box">
+                <p class="final-rule">Regla de oro</p>
+                <p class="final-text">
+                    Si vas a leer todo el archivo frecuentemente, usa <strong
+                        style="color: var(--accent-sequential);">secuencial</strong>.
+                    Si necesitas encontrar datos especificos rapidamente, usa <strong
+                        style="color: var(--accent-direct);">directo</strong>.
+                    Si haces ambas cosas, <strong style="color: var(--accent-index);">construye un indice</strong>.
+                </p>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>2.6 -Creación y manejo de archivos de acceso secuencial y directo
+            </p>
+        </footer>
+    </div>
+
+    <script>
+        // Initialize variables
+        const sections = document.querySelectorAll('.section');
+        const progressBar = document.getElementById('progressBar');
+        let tapeInterval = null;
+        let isAnimatingTape = false;
+
+        // Scroll reveal observer
+        const observerOptions = {
+            root: null,
+            rootMargin: '-10% 0px -10% 0px',
+            threshold: 0.1
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+
+                    // Trigger specific animations
+                    const sectionNum = entry.target.dataset.section;
+                    if (sectionNum === '5') {
+                        animateIndexRows();
+                    }
+                }
+            });
+        }, observerOptions);
+
+        sections.forEach(section => observer.observe(section));
+
+        // Progress bar
+        function updateProgress() {
+            const scrollTop = window.scrollY;
+            const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+            const progress = Math.min((scrollTop / docHeight) * 100, 100);
+            progressBar.style.width = progress + '%';
+        }
+
+        window.addEventListener('scroll', updateProgress, { passive: true });
+
+        // Sequential access simulation
+        function simulateSequential(targetBlock) {
+            if (isAnimatingTape) return;
+            isAnimatingTape = true;
+
+            const blocks = document.querySelectorAll('.tape-block');
+            const status = document.getElementById('tapeStatus');
+
+            // Reset all blocks
+            blocks.forEach(b => {
+                b.classList.remove('active', 'passed');
+            });
+
+            let current = 0;
+
+            function step() {
+                if (current < targetBlock) {
+                    // Mark previous as passed
+                    if (current > 0) {
+                        blocks[current - 1].classList.remove('active');
+                        blocks[current - 1].classList.add('passed');
+                    }
+
+                    // Mark current as active
+                    blocks[current].classList.add('active');
+                    status.textContent = `Leyendo bloque ${current + 1} de ${targetBlock}...`;
+                    status.style.color = '#e89b2d';
+
+                    current++;
+                    tapeInterval = setTimeout(step, 400);
+                } else {
+                    status.textContent = `Listo! Se leyeron ${targetBlock} bloques para llegar al destino.`;
+                    status.style.color = '#2dd4a8';
+                    isAnimatingTape = false;
+                }
+            }
+
+            step();
+        }
+
+        function resetTape() {
+            if (tapeInterval) {
+                clearTimeout(tapeInterval);
+            }
+            isAnimatingTape = false;
+
+            const blocks = document.querySelectorAll('.tape-block');
+            blocks.forEach(b => b.classList.remove('active', 'passed'));
+
+            const status = document.getElementById('tapeStatus');
+            status.textContent = 'Haz clic para ver la simulacion';
+            status.style.color = 'var(--text-secondary)';
+        }
+
+        // Direct access simulation
+        function simulateDirect(blockNum) {
+            const blocks = document.querySelectorAll('.direct-block');
+            const status = document.getElementById('directStatus');
+
+            // Reset all blocks
+            blocks.forEach(b => b.classList.remove('active'));
+
+            // Activate only the target block
+            blocks[blockNum - 1].classList.add('active');
+
+            status.textContent = `Acceso directo al bloque ${blockNum} en 1 operacion!`;
+            status.style.color = '#2dd4a8';
+
+            // Remove active state after a moment
+            setTimeout(() => {
+                blocks[blockNum - 1].classList.remove('active');
+            }, 1500);
+        }
+
+        // Index rows animation
+        function animateIndexRows() {
+            const rows = document.querySelectorAll('.index-row');
+            rows.forEach((row, idx) => {
+                setTimeout(() => {
+                    row.classList.add('highlight');
+                    setTimeout(() => {
+                        row.classList.remove('highlight');
+                    }, 600);
+                }, idx * 250);
+            });
+        }
+
+        // Initial progress update
+        updateProgress();
+    </script>
+</body>
+
+</html>
